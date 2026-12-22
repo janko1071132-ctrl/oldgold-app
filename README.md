@@ -70,7 +70,7 @@ Bez Maca da się program zbudować na Linuksie, ale nie uruchomić. Tak powstał
 
 ## Co dalej
 
-1. **Dopracować wygląd.** Okno z wersji 0.7 było otwierane na macOS 12.7.6. Paska postępu, trzech kropek i kategorii z wersji 0.9 i 0.10 nikt jeszcze nie sprawdził na Macu.
+1. **Dopracować wygląd.** Okno z wersji 0.7 było otwierane na macOS 12.7.6. Menu, ustawienia i profil z nowszych wersji sprawdza test na macOS 15. Paska postępu, trzech kropek i kategorii nikt jeszcze nie obejrzał na macOS 12.
 2. **Logowanie.** W planie są Google i Apple, a e-mail w ostateczności. Ekran jest, przyciski są wyłączone i mówią to wprost. Potrzeba:
    - Google: klient OAuth typu „Desktop app” z Google Cloud Console (zakłada go właściciel repozytorium), powrót przez `http://127.0.0.1:port`, PKCE. [Dokumentacja](https://developers.google.com/identity/protocols/oauth2/native-app).
    - Apple: najpewniej płatne członkostwo Apple Developer i podpis Developer ID. Niepotwierdzone, sprawdź u Apple.

@@ -4,7 +4,8 @@ Wszystkie wersje poniżej są próbne.
 
 ## 0.11
 
-- Obok procentów widać, ile jeszcze potrwa instalacja programu.
+- Obok procentów widać, ile mniej więcej potrwa jeszcze instalacja programu. Od drugiego programu OldGold bierze pod uwagę szybkość Twojego Maca.
+- Pasek przesuwa się też podczas sprawdzania podpisu i podpisywania, czyli tam, gdzie wcześniej stał.
 
 ## 0.10
 
