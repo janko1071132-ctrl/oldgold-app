@@ -1,8 +1,8 @@
 name: build
 on:
-  pull_request: # not on main as well, macOS minutes are scarce
+  pull_request:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: macos-15-intel
@@ -76,8 +76,9 @@ jobs:
           sleep 26; screencapture -x shots/chrome.png
           head -c 1500 "$folder/Google Chrome.log"
           pgrep -fl "Aplikacje/Google Chrome.app/Contents/MacOS/Google Chrome.*--user-data-dir=$folder/Dane/Google Chrome"
-      - name: Publish
+      - name: Keep the build and screenshots
         if: ${{ !cancelled() }} # a stopped run must not leave a file that looks finished
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-$GITHUB_RUN_NUMBER" shots/* --prerelease --target "$GITHUB_SHA" --title "OldGold 0.10, build $GITHUB_RUN_NUMBER"
+        uses: actions/upload-artifact@v4
+        with:
+          name: OldGold-build-${{ github.run_number }}
+          path: shots
