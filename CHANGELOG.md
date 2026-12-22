@@ -1,6 +1,10 @@
 # Lista zmian
 
-Wszystkie wersje poniżej powstały 22 grudnia 2026 i są próbne.
+Wszystkie wersje poniżej są próbne.
+
+## 0.11
+
+- Obok procentów widać, ile jeszcze potrwa instalacja programu.
 
 ## 0.10
 

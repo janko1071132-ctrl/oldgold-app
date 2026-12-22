@@ -7,16 +7,19 @@ struct CommandError: LocalizedError {
 
 /// Makes a copy of an application that this older macOS agrees to open. The original stays untouched.
 enum AppUnlocker {
-    static func unlock(_ app: URL, into folder: URL, host: OperatingSystemVersion, architecture: String, progress: @escaping (_ step: String, _ done: Double) -> Void) throws -> (copy: URL, missing: [String]) {
-        progress("checking the signature…", 0)
+    static func unlock(_ app: URL, into folder: URL, host: OperatingSystemVersion, architecture: String, seconds: TimeInterval, progress: @escaping (_ step: String, _ done: Double) -> Void) throws -> (copy: URL, missing: [String]) {
+        // The parts of the bar come from timing Claude, Chrome and ChatGPT on a Mac.
         // The copy loses its signature, so the original has to be trusted by macOS first.
-        do { try run("/usr/sbin/spctl", ["--assess", "--type", "execute", app.path]) } catch {
+        do {
+            try guessing(0.55 * seconds, { progress("checking the signature…", 0.55 * $0) }) {
+                try run("/usr/sbin/spctl", ["--assess", "--type", "execute", app.path])
+            }
+        } catch {
             throw CommandError(errorDescription: "macOS does not trust this app, so OldGold will not change it. \(error.localizedDescription)")
         }
-        let copy = try copy(app, into: folder, architecture: architecture) { progress("copying…", 0.15 + 0.4 * $0) }
-        let missing = try patch(copy, host: host, isAvailable: isAvailable) { progress("fitting it to your macOS…", 0.55 + 0.25 * $0) }
-        progress("signing the copy…", 0.8)
-        try sign(copy)
+        let copy = try copy(app, into: folder, architecture: architecture) { progress("copying…", 0.55 + 0.2 * $0) }
+        let missing = try patch(copy, host: host, isAvailable: isAvailable) { progress("fitting it to your macOS…", 0.75 + 0.08 * $0) }
+        try guessing(0.17 * seconds, { progress("signing the copy…", 0.83 + 0.17 * $0) }) { try sign(copy) }
         return (copy, missing)
     }
 
@@ -114,10 +117,21 @@ enum AppUnlocker {
     /// Reports how much of `total` bytes is already in the folder while `work` fills it.
     @discardableResult
     static func watching<T>(_ folder: URL, growTo total: Int, _ progress: @escaping (Double) -> Void, _ work: () throws -> T) rethrows -> T {
+        try reporting(progress, { min(Double(size(of: folder)) / Double(max(total, 1)), 1) }, work)
+    }
+
+    /// For tools that do not tell how far they are: goes on by itself, slower and slower, and never says it is done.
+    @discardableResult
+    static func guessing<T>(_ seconds: TimeInterval, _ progress: @escaping (Double) -> Void, _ work: () throws -> T) rethrows -> T {
+        let start = Date()
+        return try reporting(progress, { 1 - exp(-1.4 * Date().timeIntervalSince(start) / max(seconds, 1)) }, work)
+    }
+
+    private static func reporting<T>(_ progress: @escaping (Double) -> Void, _ done: @escaping () -> Double, _ work: () throws -> T) rethrows -> T {
         progress(0)
         let queue = DispatchQueue(label: "progress"), timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + 0.5, repeating: 0.5)
-        timer.setEventHandler { progress(min(Double(size(of: folder)) / Double(max(total, 1)), 1)) }
+        timer.setEventHandler { progress(done()) }
         timer.resume()
         defer { queue.sync { timer.cancel() } } // no late report after the next step has begun
         return try work()

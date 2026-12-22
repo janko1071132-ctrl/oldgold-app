@@ -12,7 +12,7 @@ jobs:
       - name: Build
         run: |
           ./build-app.sh
-          swiftc -swift-version 5 -o /tmp/tests Sources/{AppInspector,MachOPatcher,AppUnlocker,AppUnpacker}.swift Tests/main.swift
+          swiftc -swift-version 5 -o /tmp/tests Sources/{AppInspector,MachOPatcher,AppUnlocker,AppUnpacker,TimeLeft}.swift Tests/main.swift
           swiftc -o /tmp/click .github/click.swift
           mkdir shots
           ditto -c -k --keepParent OldGold.app shots/OldGold.zip
@@ -49,7 +49,11 @@ jobs:
           for i in 1 2 3 4 5; do hdiutil create -ov -srcfolder original -volname Claude -format UDRO Claude.dmg && break; sleep 5; done
           open -a "$PWD/OldGold.app" Claude.dmg
           folder="$HOME/Library/Application Support/OldGold"
-          for i in $(seq 40); do sleep 3; [ -f "$folder/Claude.log" ] && break; done
+          for i in $(seq 40); do
+            sleep 3; [ -f "$folder/Claude.log" ] && break
+            echo "$SECONDS s: $(osascript -e 'tell application "System Events" to tell process "OldGold" to get value of static texts of group 1 of window 1' 2>&1)"
+            [ "$i" = 5 ] && screencapture -x shots/postep.png
+          done
           sleep 26; screencapture -x shots/calosc.png
           head -c 1500 "$folder/Claude.log"; plutil -p "$folder/Aplikacje/Claude.app/Contents/Info.plist" | grep Minimum
           hdiutil info | grep OldGold- && exit 1 # the disk image must not stay open

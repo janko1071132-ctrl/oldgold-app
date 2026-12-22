@@ -40,6 +40,7 @@ Co się zmieniło w kolejnych wersjach: [lista zmian](CHANGELOG.md).
 | `Sources/Library.swift` | biblioteka programów, otwieranie, lista zablokowanych i sugerowanych |
 | `Sources/Catalog.swift` | ręczna lista popularnych programów, które wymagają nowszego macOS |
 | `Icons/` | obrazki sugerowanych programów, nazwa pliku to nazwa programu w `Catalog.swift` |
+| `Sources/TimeLeft.swift` | szacuje, ile jeszcze potrwa instalacja |
 | `Sources/AppUnpacker.swift` | znajduje program w DMG, ZIP, skrócie lub folderze |
 | `Sources/AppInspector.swift` | czyta wymaganą wersję macOS i typ procesora |
 | `Sources/AppUnlocker.swift` | sprawdza podpis, kopiuje, dopasowuje i podpisuje kopię |
