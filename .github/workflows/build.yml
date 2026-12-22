@@ -16,35 +16,35 @@ jobs:
           swiftc -swift-version 5 -o /tmp/tests Sources/{AppInspector,MachOPatcher,AppUnlocker,AppUnpacker}.swift Tests/main.swift
           mkdir shots
           ditto -c -k --keepParent OldGold.app shots/OldGold.zip
-      - name: Look at the window
+      - name: Disk image
         run: |
-          defaults write local.oldgold macOS 12.7.6
-          open OldGold.app; sleep 5; screencapture -x shots/oldgold.png
+          ( cd /tmp; curl -fsSL https://ftpmirror.gnu.org/xorriso/xorriso-1.5.6.pl02.tar.gz | tar xz; cd xorriso-1.5.6; ./configure -q >/dev/null; make -j4 >/dev/null 2>&1 )
+          d=$(mktemp -d); cp -R OldGold.app "$d/"; ln -s /Applications "$d/Applications"
+          /tmp/xorriso-1.5.6/xorriso/xorriso -as mkisofs -quiet -D -l -V OldGold -no-pad -r -dir-mode 0755 -o OldGold.dmg "$d"
+          hdiutil attach OldGold.dmg; ls -la /Volumes/OldGold
+          codesign --verify --deep --strict -v /Volumes/OldGold/OldGold.app
+          cp -R /Volumes/OldGold/OldGold.app /Applications/; hdiutil detach /Volumes/OldGold
+          codesign --verify --deep --strict -v /Applications/OldGold.app
+          open /Applications/OldGold.app; sleep 5; pgrep -fl /Applications/OldGold.app; pkill -x OldGold
+      - name: Attributes
+        if: always()
+        run: |
+          open OldGold.app; sleep 5
           cat > /tmp/dump.applescript <<'A'
-          on run
+          tell application "System Events" to tell process "OldGold"
+            set frontmost to true
             set out to ""
-            tell application "System Events" to tell process "OldGold"
-              set frontmost to true
-              set out to "windows: " & (count of windows) & linefeed
-              repeat with w in windows
-                set out to out & (name of w as text) & " " & (size of w as text) & linefeed
-              end repeat
-              set all to entire contents of window 1
-              set out to out & "elements: " & (count of all) & linefeed
-              repeat with e in all
+            repeat with b in (buttons of group 1 of window 1)
+              set out to out & "BUTTON" & linefeed
+              repeat with a in attributes of b
                 try
-                  set out to out & (role of e) & " | d=" & (description of e as text) & " | t=" & (title of e as text) & linefeed
-                on error m
-                  set out to out & "ERR " & m & linefeed
+                  set out to out & "  " & (name of a) & " = " & (value of a as text) & linefeed
+                on error
+                  set out to out & "  " & (name of a) & linefeed
                 end try
               end repeat
-            end tell
+            end repeat
             return out
-          end run
+          end tell
           A
-          for i in 1 2; do echo "== try $i"; time osascript /tmp/dump.applescript || true; sleep 2; done
-          for b in Menu Settings Large Profile; do osascript .github/click.applescript "$b" || true; sleep 1; screencapture -x "shots/$b.png"; done
-          sips -g pixelWidth -g pixelHeight shots/oldgold.png
-          sw_vers; pgrep -fl OldGold; ls ~/Library/Logs/DiagnosticReports || true
-      - uses: actions/upload-artifact@v4
-        with: {name: okno, path: shots}
+          time osascript /tmp/dump.applescript
