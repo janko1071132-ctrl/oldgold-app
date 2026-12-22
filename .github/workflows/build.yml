@@ -1,0 +1,83 @@
+name: build
+on:
+  pull_request: # not on main as well, macOS minutes are scarce
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          ./build-app.sh
+          swiftc -swift-version 5 -o /tmp/tests Sources/{AppInspector,MachOPatcher,AppUnlocker,AppUnpacker}.swift Tests/main.swift
+          mkdir shots
+          ditto -c -k --keepParent OldGold.app shots/OldGold.zip
+      - name: Prepare Claude as on macOS 12
+        run: |
+          cask=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/homebrew-cask/main/Casks/c/claude.rb)
+          version=$(sed -n 's/^  version "\(.*\)"/\1/p' <<<"$cask"); sha=$(sed -n 's/^  sha256 "\(.*\)"/\1/p' <<<"$cask")
+          curl -fsSL -o claude.zip "https://downloads.claude.ai/releases/darwin/universal/${version%,*}/Claude-${version#*,}.zip"
+          echo "$sha  claude.zip" | shasum -a 256 -c
+          ditto -x -k claude.zip original
+          time /tmp/tests original/Claude.app symulacja
+          du -sh original/Claude.app symulacja/Claude.app
+      - name: Open it
+        run: |
+          open -n -a "$PWD/symulacja/Claude.app" --stdout "$PWD/shots/claude.log" --stderr "$PWD/shots/claude.log" --args --user-data-dir="$PWD/dane" --enable-logging=stderr
+          sleep 12; screencapture -x shots/claude-12.png
+          sleep 25; screencapture -x shots/claude-37.png
+          pgrep -fl symulacja/Claude.app/Contents/MacOS/Claude || echo "CLAUDE IS NOT RUNNING"
+          ls ~/Library/Logs/DiagnosticReports | tee shots/crashes.txt
+          cp ~/Library/Logs/DiagnosticReports/*laude* shots/ 2>/dev/null || true
+          pkill -f symulacja/Claude.app || true
+      - name: Open OldGold
+        run: |
+          defaults write local.oldgold macOS 12.7.6
+          open OldGold.app; sleep 4; screencapture -x shots/oldgold.png
+          click() { osascript .github/click.applescript "$1"; sleep 1; }
+          click Menu; screencapture -x shots/menu.png; click Settings; click Large; screencapture -x shots/ustawienia.png
+          click Medium; click Menu; click Applications
+          click Profile; screencapture -x shots/profil.png
+          pkill -x OldGold
+          # The earlier copy has another signature, so macOS would ask for the keychain password.
+          security delete-generic-password -s "Claude Safe Storage" >/dev/null || true
+          # Cloud Macs scan new files, which can make this fail with "Resource busy" for a moment.
+          for i in 1 2 3 4 5; do hdiutil create -ov -srcfolder original -volname Claude -format UDRO Claude.dmg && break; sleep 5; done
+          open -a "$PWD/OldGold.app" Claude.dmg
+          folder="$HOME/Library/Application Support/OldGold"
+          for i in $(seq 40); do sleep 3; [ -f "$folder/Claude.log" ] && break; done
+          sleep 26; screencapture -x shots/calosc.png
+          head -c 1500 "$folder/Claude.log"; plutil -p "$folder/Aplikacje/Claude.app/Contents/Info.plist" | grep Minimum
+          hdiutil info | grep OldGold- && exit 1 # the disk image must not stay open
+          pgrep -fl "OldGold/Aplikacje/Claude.app/Contents/MacOS/Claude"
+      - name: Close both and open Claude again from the list
+        run: |
+          folder="$HOME/Library/Application Support/OldGold"; copy="$folder/Aplikacje/Claude.app"
+          defaults read local.oldgold odblokowane
+          pkill -x Claude; pkill -x OldGold; sleep 6
+          if pgrep -f "$copy/Contents/MacOS/Claude"; then echo "Claude did not close"; exit 1; fi
+          before=$(stat -f %i "$copy")
+          open OldGold.app; sleep 4; screencapture -x shots/lista.png
+          osascript .github/click.applescript "Open Claude"
+          sleep 26; screencapture -x shots/drugi-raz.png
+          pgrep -fl "$copy/Contents/MacOS/Claude.*--user-data-dir=$folder/Dane/Claude"
+          open -a "$PWD/OldGold.app" Claude.dmg; sleep 25; screencapture -x shots/trzeci-raz.png
+          [ "$(stat -f %i "$copy")" = "$before" ] # dropping the same version again keeps the copy
+      - name: Open the newest Chrome
+        run: |
+          folder="$HOME/Library/Application Support/OldGold"
+          pkill -x Claude || true
+          curl -fsSL -o googlechrome.dmg https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg
+          open -a "$PWD/OldGold.app" googlechrome.dmg
+          for i in $(seq 40); do sleep 3; [ -f "$folder/Google Chrome.log" ] && break; done
+          sleep 26; screencapture -x shots/chrome.png
+          head -c 1500 "$folder/Google Chrome.log"
+          pgrep -fl "Aplikacje/Google Chrome.app/Contents/MacOS/Google Chrome.*--user-data-dir=$folder/Dane/Google Chrome"
+      - name: Publish
+        if: ${{ !cancelled() }} # a stopped run must not leave a file that looks finished
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-$GITHUB_RUN_NUMBER" shots/* --prerelease --target "$GITHUB_SHA" --title "OldGold 0.10, build $GITHUB_RUN_NUMBER"
