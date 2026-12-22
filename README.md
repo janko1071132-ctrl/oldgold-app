@@ -6,9 +6,10 @@ Działa na Macach z procesorem Intel i macOS 11 lub nowszym (na macOS 11 nikt go
 
 ## Jak używać
 
-1. Kliknij OldGold prawym przyciskiem myszy i wybierz **Otwórz**, bo aplikacja nie jest podpisana u Apple.
-2. Przeciągnij program do okna albo kliknij **Add Applications**.
-3. Następnym razem kliknij jego kafelek w **My Library**. Oryginał nie jest już potrzebny.
+1. Pobierz plik `.dmg` ze [strony z wydaniami](https://github.com/janko1071132-ctrl/oldgold-app/releases), otwórz go i przeciągnij OldGold do Aplikacji. Przycisk **Code → Download ZIP** daje tylko kod, bez gotowego programu.
+2. Kliknij OldGold prawym przyciskiem myszy i wybierz **Otwórz**, bo aplikacja nie jest podpisana u Apple.
+3. Przeciągnij program do okna albo kliknij **Add Applications**.
+4. Następnym razem kliknij jego kafelek w **My Library**. Oryginał nie jest już potrzebny.
 
 Ograniczenia:
 
@@ -59,14 +60,15 @@ Dopasowanie kopii:
 
 Na Macu: `./build-app.sh`. Pełny test jest w `.github/workflows/build.yml`: otwiera przez OldGold najnowszego Claude i Chrome na macOS 15. Udawanie starszego systemu: `defaults write local.oldgold macOS 12.7.6`.
 
-**Od 22 grudnia 2026 testy w chmurze nie startują.** GitHub podaje: „recent account payments have failed or your spending limit needs to be increased”. Repozytorium było wtedy prywatne i miało mały limit. Publiczne ma według [GitHuba](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) testy bez limitu, ale nie sprawdzono jeszcze, czy to zdejmie blokadę.
+Testy działają na Macach GitHuba przy każdym pull requeście. Gotową kopię i zrzuty okna znajdziesz w wyniku testu, w części Artifacts.
 
 Bez Maca da się program zbudować na Linuksie, ale nie uruchomić. Tak powstała wersja 0.7:
 
 - Swift 5.8 dla Linuksa i SDK `MacOSX12.3` z wydań `joseluisq/macosx-sdks`,
 - do `usr/lib/swift` w SDK dołóż pliki `apinotes` z repozytorium Swift (gałąź `release/5.8`) i folder `clang/include` kompilatora,
 - `swiftc -O -wmo -c -module-name OldGold -swift-version 5 -target x86_64-apple-macosx11.0 -sdk SDK -resource-dir SDK/usr/lib/swift -runtime-compatibility-version none -o og.o Sources/*.swift`,
-- połącz `ld64.lld` (`-platform_version macos 11.0 12.3 -syslibroot SDK -LSDK/usr/lib/swift -LSDK/usr/lib -lSystem -lobjc`) i podpisz pakiet `rcodesign sign`.
+- połącz `ld64.lld` (`-platform_version macos 11.0 12.3 -syslibroot SDK -LSDK/usr/lib/swift -LSDK/usr/lib -lSystem -lobjc`) i podpisz pakiet `rcodesign sign`,
+- plik DMG: `OldGold.app` i skrót do `/Applications` w jednym folderze, potem `xorrisofs -D -l -V OldGold -no-pad -r -dir-mode 0755 -o OldGold.dmg folder`.
 
 ## Co dalej
 
