@@ -13,6 +13,7 @@ jobs:
         run: |
           ./build-app.sh
           swiftc -swift-version 5 -o /tmp/tests Sources/{AppInspector,MachOPatcher,AppUnlocker,AppUnpacker}.swift Tests/main.swift
+          swiftc -o /tmp/click .github/click.swift
           mkdir shots
           ditto -c -k --keepParent OldGold.app shots/OldGold.zip
       - name: Prepare Claude as on macOS 12
@@ -37,7 +38,7 @@ jobs:
         run: |
           defaults write local.oldgold macOS 12.7.6
           open OldGold.app; sleep 4; screencapture -x shots/oldgold.png
-          click() { osascript .github/click.applescript "$1"; sleep 1; }
+          click() { /tmp/click "$1"; sleep 1; }
           click Menu; screencapture -x shots/menu.png; click Settings; click Large; screencapture -x shots/ustawienia.png
           click Medium; click Menu; click Applications
           click Profile; screencapture -x shots/profil.png
@@ -61,7 +62,7 @@ jobs:
           if pgrep -f "$copy/Contents/MacOS/Claude"; then echo "Claude did not close"; exit 1; fi
           before=$(stat -f %i "$copy")
           open OldGold.app; sleep 4; screencapture -x shots/lista.png
-          osascript .github/click.applescript "Open Claude"
+          /tmp/click "Open Claude"
           sleep 26; screencapture -x shots/drugi-raz.png
           pgrep -fl "$copy/Contents/MacOS/Claude.*--user-data-dir=$folder/Dane/Claude"
           open -a "$PWD/OldGold.app" Claude.dmg; sleep 25; screencapture -x shots/trzeci-raz.png
