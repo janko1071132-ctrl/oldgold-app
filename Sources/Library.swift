@@ -20,7 +20,15 @@ final class Library: ObservableObject {
     @Published private(set) var isBusy = false
     @Published var status: String?
     /// How much of the installation is done, from 0 to 1.
-    @Published private(set) var progress: Double?
+    @Published private(set) var progress: Double? { didSet { if progress == nil { finish = nil } } }
+    /// When it should be done.
+    @Published private(set) var finish: Date?
+    private var timeLeft: TimeLeft?
+    /// How many bytes of an application the last installation handled in a second. The first value comes from a cloud Mac.
+    private var speed: Double {
+        get { UserDefaults.standard.object(forKey: "tempo") as? Double ?? 12_000_000 }
+        set { UserDefaults.standard.set(newValue, forKey: "tempo") }
+    }
     @Published var isDropTarget = false
 
     #if arch(arm64)
@@ -108,8 +116,13 @@ final class Library: ObservableObject {
         guard !isBusy else { return } // one application at a time
         show("Checking “\(url.lastPathComponent)”…")
         perform(url.lastPathComponent) { [self] in
-            let unpacking: (Double) -> Void = { self.report("Unpacking “\(url.lastPathComponent)”…", 0.2 * $0) }
-            if let result = try AppUnpacker.withApp(from: url, progress: unpacking, prepare) {
+            let file = (try? URL(resolvingAliasFileAt: url)) ?? url, folderSize = AppUnlocker.size(of: file)
+            // A DMG or ZIP holds about three times its size.
+            let bytes = folderSize > 0 ? folderSize : 3 * ((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            let seconds = Double(bytes) / speed
+            DispatchQueue.main.async { self.timeLeft = TimeLeft(bytes: bytes, speed: self.speed) }
+            let unpacking: (Double) -> Void = { self.report("Unpacking “\(url.lastPathComponent)”…", 0.22 * $0) }
+            if let result = try AppUnpacker.withApp(from: url, seconds: 0.22 * seconds, progress: unpacking, { try prepare($0, archive: $1, seconds: 0.78 * seconds) }) {
                 try launch(result.copy, result.name, missing: result.missing)
             }
         }
@@ -146,7 +159,7 @@ final class Library: ObservableObject {
     }
 
     /// Makes the unlocked copy, or returns nil when there is nothing to unlock.
-    private func prepare(_ url: URL, archive: URL?) throws -> (copy: URL, name: String, missing: [String])? {
+    private func prepare(_ url: URL, archive: URL?, seconds: TimeInterval) throws -> (copy: URL, name: String, missing: [String])? {
         let app = try AppInspector.inspect(url)
         guard app.supports(architecture: architecture) else {
             show("\(app.name) is made for another type of processor and will not run on this Mac. Look for an Intel version.")
@@ -172,9 +185,10 @@ final class Library: ObservableObject {
         }
         guard !isRunning(copy) else { throw CommandError(errorDescription: "Close \(app.name) first.") }
         unlocked[app.name] = nil
-        let result = try AppUnlocker.unlock(url, into: folder.appendingPathComponent("Aplikacje"), host: host, architecture: architecture) { step, done in
-            self.report("\(app.name): \(step)", 0.2 + 0.8 * done)
+        let result = try AppUnlocker.unlock(url, into: folder.appendingPathComponent("Aplikacje"), host: host, architecture: architecture, seconds: seconds) { step, done in
+            self.report("\(app.name): \(step)", 0.22 + 0.78 * done)
         }
+        DispatchQueue.main.async { if let speed = self.timeLeft?.speed() { self.speed = speed } }
         unlocked[app.name] = [version] + result.missing
         return (result.copy, app.name, result.missing)
     }
@@ -220,7 +234,7 @@ final class Library: ObservableObject {
     }
 
     private func report(_ step: String, _ done: Double) {
-        DispatchQueue.main.async { [self] in status = step; progress = done }
+        DispatchQueue.main.async { [self] in status = step; progress = done; finish = timeLeft?.finish(done: done) }
     }
 
     /// Every message also goes to OldGold.log, because an app that fails early has no log of its own.

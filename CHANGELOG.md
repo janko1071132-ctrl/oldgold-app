@@ -1,6 +1,11 @@
 # Lista zmian
 
-Wszystkie wersje poniżej powstały 22 grudnia 2026 i są próbne.
+Wszystkie wersje poniżej są próbne.
+
+## 0.11
+
+- Obok procentów widać, ile mniej więcej potrwa jeszcze instalacja programu. Od drugiego programu OldGold bierze pod uwagę szybkość Twojego Maca.
+- Pasek przesuwa się też podczas sprawdzania podpisu i podpisywania, czyli tam, gdzie wcześniej stał.
 
 ## 0.10
 

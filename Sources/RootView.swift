@@ -99,6 +99,7 @@ struct RootView: View {
                 if library.isBusy && library.progress == nil { ProgressView().controlSize(.small) }
                 Text(status).font(.system(size: 13)).contextMenu { Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(status, forType: .string) } }.fixedSize(horizontal: false, vertical: true)
                 Spacer()
+                if let finish = library.finish { TimeLeftText(finish: finish) }
                 if let progress = library.progress { Text("\(Int(progress * 100))%").font(.system(size: 13).monospacedDigit()) }
                 if !library.isBusy {
                     Button { library.status = nil } label: {
@@ -113,6 +114,19 @@ struct RootView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(Theme.tile)
+    }
+}
+
+/// Keeps counting down between the reports, because signing reports nothing until it is done.
+struct TimeLeftText: View {
+    let finish: Date
+    @State private var now = Date()
+
+    var body: some View {
+        Text(TimeLeft.text(finish.timeIntervalSince(now)))
+            .font(.system(size: 13).monospacedDigit())
+            .foregroundColor(Theme.secondary)
+            .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now = $0 }
     }
 }
 

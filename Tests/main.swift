@@ -26,6 +26,15 @@ var universal: [UInt8] = [0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 2]
 universal += [1, 0, 0, 7] + [UInt8](repeating: 0, count: 16) + [1, 0, 0, 12] + [UInt8](repeating: 0, count: 16)
 
 let new = try AppInspector.inspect(makeApp("Nowa", minimum: "13.0", executable: universal))
+let begin = Date()
+var left = TimeLeft(bytes: 1_000_000_000, speed: 10_000_000)
+check(left.finish(done: 0, now: begin) == begin + 100, "the first guess comes from the size")
+check(left.finish(done: 0.5, now: begin + 50) == begin + 100, "going as expected keeps the guess")
+check(left.finish(done: 0.75, now: begin + 175) == begin + 225, "going slower moves the end")
+check(left.speed(now: begin + 225) == 5_000_000, "the next guess uses the real speed")
+check(TimeLeft(bytes: 1_000_000, speed: 1).speed() == nil, "a small app does not change the usual speed")
+check(TimeLeft.text(3) == "a few seconds left" && TimeLeft.text(41) == "about 40 sec left" && TimeLeft.text(59) == "about 1 min left" && TimeLeft.text(100) == "about 2 min left", "time left in words")
+
 check(new.architectures == ["x86_64", "arm64"], "universal architectures")
 check(!new.runs(on: monterey, architecture: "x86_64"), "13.0 is blocked on 12.7.6")
 let old = try AppInspector.inspect(makeApp("Stara", minimum: "12.7", executable: intel))

@@ -3,7 +3,7 @@ import Foundation
 /// Finds the application behind whatever was dropped: the app itself, a desktop alias, a disk image, a zip or a folder.
 enum AppUnpacker {
     /// `archive` is the dmg or zip the application came from. The application inside it is gone once `body` returns.
-    static func withApp<T>(from dropped: URL, progress: @escaping (Double) -> Void = { _ in }, _ body: (_ app: URL, _ archive: URL?) throws -> T) throws -> T {
+    static func withApp<T>(from dropped: URL, seconds: TimeInterval = 1, progress: @escaping (Double) -> Void = { _ in }, _ body: (_ app: URL, _ archive: URL?) throws -> T) throws -> T {
         let url = try URL(resolvingAliasFileAt: dropped).resolvingSymlinksInPath()
         let kind = url.pathExtension.lowercased()
         if kind == "app" { return try body(url, nil) }
@@ -23,7 +23,9 @@ enum AppUnpacker {
             return try body(findApp(in: folder), url)
         }
         do {
-            try AppUnlocker.run("/usr/bin/hdiutil", ["attach", url.path, "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", folder.path])
+            try AppUnlocker.guessing(seconds, progress) {
+                try AppUnlocker.run("/usr/bin/hdiutil", ["attach", url.path, "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", folder.path])
+            }
         } catch { // for example a password or a licence to accept
             throw CommandError(errorDescription: "Double-click this file, then drag the icon from inside it here. \(error.localizedDescription)")
         }
